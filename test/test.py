@@ -16,14 +16,17 @@ async def test_project(dut):
     clock = Clock(dut.clk, CLK_PERIOD_NS, unit="ns")
     cocotb.start_soon(clock.start())
 
-    # 1 = gate-level netlist run (no long debounce sequences there)
-    is_gl = int(dut.gl_test.value) == 1
-
     dut.ena.value = 1
     dut.ui_in.value = 0
     dut.uio_in.value = 0
     dut.rst_n.value = 0
     await ClockCycles(dut.clk, 10)
+
+    # 1 = gate-level netlist run (no long debounce sequences there).
+    # Read after the first clock edges: at time 0 Icarus has not evaluated the
+    # continuous assignment that drives gl_test yet, so it reads as 'z' and
+    # int() raises "Cannot convert Logic('Z') to int".
+    is_gl = int(dut.gl_test.value) == 1
 
     # --- reset state: one walker at (0,0), row 0 selected, all IO as outputs
     assert int(dut.uio_oe.value) == 0xFF, "uio_oe must drive all 8 IO pins"

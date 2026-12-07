@@ -205,15 +205,20 @@ module random_walker #(
   localparam [WIDTH-1:0]  LAST = MAX - 1'b1;                    // 6
   localparam [WIDTH-1:0]  ZERO = {WIDTH{1'b0}};
 
-  reg [15:0] lfsr;
+   reg [15:0] lfsr;
+  reg        lfsr_ld;            // 0 => load `seed` on the next clock
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      x    <= ZERO;
-      y    <= ZERO;
-      lfsr <= seed;
+      x       <= ZERO;
+      y       <= ZERO;
+      lfsr    <= 16'h0001;         // constant reset value -> library DFF
+      lfsr_ld <= 1'b0;
+    end else if (!lfsr_ld) begin
+      lfsr    <= seed;             // synchronous seed load, 1 clock after reset
+      lfsr_ld <= 1'b1;
     end else if (step_en) begin
-      // 2 direction bits: bit7 (axis) + bit0 (sign), far apart in the register.
+    // 2 direction bits: bit7 (axis) + bit0 (sign), far apart in the register.
       //   {lfsr[7], lfsr[0]} = 00 up, 01 down, 10 left, 11 right
       case ({lfsr[7], lfsr[0]})
         2'b00: y <= (y == 0)   ? (walls ? ONE : MAX) : y - 1'b1;   // up

@@ -56,14 +56,21 @@ async def test_project(dut):
     dut.ui_in.value = 0
     await ClockCycles(dut.clk, 260_000)   # release and let the debouncer settle
 
-    # seed 0x8029, first direction bits {1,1} -> right: (0,0) -> (1,0)
+    # seed 0x8029: first direction bits {lfsr[7], lfsr[0]} = {0,1} -> down,
+    # so one press moves (0,0) -> (0,1): the walker is lit on row 1 only
     seen_row0 = False
+    seen_row1 = False
     for _ in range(40):
         await ClockCycles(dut.clk, 1000)
-        if int(dut.uio_out.value) == 0x01:            # row 0 is being scanned
-            assert int(dut.uo_out.value) == 0x02, "after one step the walker should be at x=1"
+        uio = int(dut.uio_out.value)
+        if uio == 0x01:  # row 0 is being scanned
+            assert int(dut.uo_out.value) == 0x00, "nothing should be lit on row 0 after the step"
             seen_row0 = True
+        elif uio == 0x02:  # row 1 is being scanned
+            assert int(dut.uo_out.value) == 0x01, "after one step the walker should be at (x=0, y=1)"
+            seen_row1 = True
+        if seen_row0 and seen_row1:
             break
     assert seen_row0, "row 0 was never scanned"
-
+    assert seen_row1, "row 1 was never scanned"
     dut._log.info("Test passed")
